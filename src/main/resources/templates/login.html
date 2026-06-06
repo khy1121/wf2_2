@@ -12,6 +12,7 @@
         .btn-primary:hover { background: #c73652; border-color: #c73652; }
         .form-control:focus { border-color: #e94560; box-shadow: 0 0 0 0.2rem rgba(233,69,96,.25); }
         .divider { border-color: rgba(0,0,0,.1); }
+        .practice-footer { margin-top: 1.5rem; color: rgba(255,255,255,.85); text-align: center; font-size: .9rem; }
     </style>
 </head>
 <body class="d-flex align-items-center justify-content-center">
@@ -58,6 +59,26 @@
             </div>
         </div>
     </div>
+    <footer class="practice-footer">
+        실습 수행 일시: <span class="practice-current-time"></span> | 학번: 2171396 | 성명: 김헌영
+    </footer>
 </div>
+<script>
+    function updatePracticeTime() {
+        const now = new Date();
+        const pad = (value) => String(value).padStart(2, '0');
+        const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+        const hours = now.getHours();
+        const period = hours < 12 ? '오전' : '오후';
+        const displayHours = hours % 12 || 12;
+        const formatted = `${now.getFullYear()}년 ${pad(now.getMonth() + 1)}월 ${pad(now.getDate())}일 (${weekdays[now.getDay()]}) ${period} ${pad(displayHours)}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        document.querySelectorAll('.practice-current-time').forEach((el) => {
+            el.textContent = formatted;
+        });
+    }
+
+    updatePracticeTime();
+    setInterval(updatePracticeTime, 1000);
+</script>
 </body>
 </html>
