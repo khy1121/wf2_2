@@ -22,6 +22,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.*;
+import static org.mockito.Mockito.never;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -50,6 +51,12 @@ class ProductControllerTest {
             .webAppContextSetup(wac)
             .apply(SecurityMockMvcConfigurers.springSecurity())
             .build();
+    }
+
+    private Product productWithId(Long id, String name, int price, String description, int stock) {
+        Product product = new Product(name, price, description, stock);
+        product.setId(id);
+        return product;
     }
 
     @Test
@@ -159,5 +166,65 @@ class ProductControllerTest {
                 .with(csrf()))
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/products"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("ADMIN - 상품 수정 폼 조회 성공 (200)")
+    void editForm_admin_returns200() throws Exception {
+        given(productService.findById(1L)).willReturn(
+            productWithId(1L, "기존 상품", 20000, "기존 설명", 5)
+        );
+
+        mockMvc.perform(get("/products/1/edit"))
+            .andExpect(status().isOk())
+            .andExpect(view().name("products/edit"))
+            .andExpect(model().attributeExists("productDto"))
+            .andExpect(model().attribute("productId", 1L));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("일반 USER - 상품 수정 폼 접근 시 403 (권한 없음)")
+    void editForm_user_returns403() throws Exception {
+        mockMvc.perform(get("/products/1/edit"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("ADMIN - 상품 수정 POST 후 목록으로 리다이렉트")
+    void updateProduct_admin_redirectsToList() throws Exception {
+        given(productService.updateProduct(eq(1L), any())).willReturn(
+            productWithId(1L, "수정 상품", 25000, "수정 설명", 15)
+        );
+
+        mockMvc.perform(post("/products/1/edit")
+                .with(csrf())
+                .param("name", "수정 상품")
+                .param("price", "25000")
+                .param("description", "수정 설명")
+                .param("stock", "15"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/products"))
+            .andExpect(flash().attribute("successMessage", "상품이 수정되었습니다."));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("ADMIN - 상품 수정 검증 실패 시 수정 폼으로 복귀")
+    void updateProduct_invalidInput_returnsEditForm() throws Exception {
+        mockMvc.perform(post("/products/1/edit")
+                .with(csrf())
+                .param("name", "")
+                .param("price", "-1")
+                .param("description", "설명")
+                .param("stock", "-1"))
+            .andExpect(status().isOk())
+            .andExpect(view().name("products/edit"))
+            .andExpect(model().attribute("productId", 1L))
+            .andExpect(model().attributeHasFieldErrors("productDto", "name", "price", "stock"));
+
+        then(productService).should(never()).updateProduct(eq(1L), any());
     }
 }
